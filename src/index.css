@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-app: #1b1d1e;
+    --bg-panel: #1f2224;
+    --bg-elevated: #26292c;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --sage: #5c876a;
+    --sage-bright: #6fa180;
+    --sage-dark: #25332a;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #1b1d1e;
+    color: #e8ecef;
+  }
+}
+
+/* Custom thin dark scrollbar matching screenshots */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Dot grid pattern for 2D sewing canvas */
+.pattern-dot-grid {
+  background-color: #1c1f21;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+}
+.pattern-dot-grid-light {
+  background-color: #f1f3f2;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 1px);
+}
