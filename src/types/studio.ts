@@ -5,20 +5,48 @@ export type UnitType = 'mm' | 'cm' | 'in';
 export type ToolType = 'select' | 'hand' | 'image' | 'text' | 'shape';
 export type InspectorTab = 'design' | 'scene';
 
-export type GarmentCategory = 'All' | 'T-shirts' | 'Polo' | 'Shirts' | 'Hoodies' | 'Sport';
+export type GarmentCategory =
+  | 'All'
+  | 'T-shirts'
+  | 'Polo'
+  | 'Shirts'
+  | 'Hoodies'
+  | 'Motocross';
 
 export type GarmentId =
-  | 'tee-flat'
-  | 'tee-draped'
-  | 'tee-body'
+  | 'tee-t12'
+  | 'tee-t5'
+  | 'tee-t12-body'
+  | 'tee-women-1'
+  | 'tee-women-body'
   | 'tee-oversize-flat'
+  | 'tee-oversize-1'
+  | 'tee-oversize-body'
   | 'tee-vneck-flat'
-  | 'tee-women-flat'
+  | 'tee-vneck'
+  | 'tee-vneck-body'
+  | 'tee-hockey'
   | 'polo-flat'
+  | 'polo'
+  | 'polo-body'
   | 'shirt-short-sleeve'
-  | 'tee-longsleeve-flat'
+  | 'tee-longsleeve-hanger'
+  | 'tee-longsleeve'
+  | 'tee-longsleeve-bent'
+  | 'tee-longsleeve-down'
   | 'hoodie-flat'
-  | 'jersey-sport';
+  | 'hoodie'
+  | 'hoodie-body'
+  | 'hoodie-body-down'
+  | 'hoodie-body-bent'
+  | 'tee-jersey-moto'
+  | 'tee-jersey-moto-bent'
+  | 'tee-jersey-moto-down'
+  | 'moto-gloves'
+  | 'moto-pants';
+
+export type GarmentKind = 'top' | 'pants' | 'gloves';
+export type ArmPose = 'out' | 'down' | 'bent';
 
 export interface GarmentSpec {
   id: GarmentId;
@@ -26,16 +54,20 @@ export interface GarmentSpec {
   subtitle: string;
   category: Exclude<GarmentCategory, 'All'>;
   tier: 'Free' | 'Basic' | 'Pro';
+  kind: GarmentKind;
   bodyWidthCm: number;
   bodyLengthCm: number;
   shoulderDrop: number;
-  sleeveLengthRatio: number; // relative to standard short sleeve
+  sleeveLengthRatio: number;
   sleeveAngleDeg: number;
+  armPose: ArmPose;
   neckline: 'crew' | 'vneck' | 'polo' | 'hoodie';
   fit: 'flat' | 'draped' | 'body' | 'oversize' | 'women';
   hasHood?: boolean;
   hasPocket?: boolean;
   hasCollar?: boolean;
+  fullButtonFront?: boolean;
+  hasRibbedHem?: boolean;
   hasMeshPanels?: boolean;
 }
 
@@ -56,12 +88,9 @@ export interface DesignLayer {
   side: PatternSide;
   pieceId: PieceId;
   visible: boolean;
-  /** Normalized position 0..1 within target piece bounding box (0.5 = center) */
   x: number;
   y: number;
-  /** Normalized width relative to piece width (0..1) */
   width: number;
-  /** Aspect ratio height/width */
   aspect: number;
   rotation: number;
   opacity: number;
@@ -93,13 +122,13 @@ export interface FabricSettings {
   material: MaterialType;
   foldShadowsAO: boolean;
   fabricWrinkles: boolean;
-  wrinkles: number; // 0..1
-  texture: number; // 0..1
-  knitSize: number; // 1..6
-  brightness: number; // 0.5..1.5
-  contrast: number; // 0.5..1.5
-  keyLightIntensity: number; // 0.2..2.0
-  keyLightAngle: number; // -180..180
+  wrinkles: number;
+  texture: number;
+  knitSize: number;
+  brightness: number;
+  contrast: number;
+  keyLightIntensity: number;
+  keyLightAngle: number;
 }
 
 export type BackdropLightType =
@@ -113,15 +142,15 @@ export type LabelShapeType = 'Small woven' | 'Wide woven' | 'Square' | 'Printed'
 
 export interface SceneSettings {
   studioHDRI: boolean;
-  hdriIntensity: number; // 0..2
-  hdriRotation: number; // 0..360
+  hdriIntensity: number;
+  hdriRotation: number;
   studioBackdrop: boolean;
   shadowOnBackdrop: boolean;
   backdropColor: string;
   backdropLight: BackdropLightType;
   invertLight: boolean;
-  backdropBrightness: number; // 0.5..1.5
-  backdropContrast: number; // 0.5..1.5
+  backdropBrightness: number;
+  backdropContrast: number;
   showHanger: boolean;
   hangerColor: string;
   neckLabel: boolean;
@@ -140,46 +169,84 @@ export interface StudioState {
 
 export const GARMENT_CATALOG: GarmentSpec[] = [
   {
-    id: 'tee-flat',
+    id: 'tee-t12',
     name: 'T-SHIRT FLAT',
     subtitle: "Men's Crew neck",
     category: 'T-shirts',
     tier: 'Free',
+    kind: 'top',
     bodyWidthCm: 53,
     bodyLengthCm: 73,
     shoulderDrop: 0.08,
     sleeveLengthRatio: 1.0,
     sleeveAngleDeg: 32,
+    armPose: 'out',
     neckline: 'crew',
     fit: 'flat',
   },
   {
-    id: 'tee-draped',
+    id: 'tee-t5',
     name: 'T-SHIRT DRAPED',
     subtitle: "Men's Crew neck",
     category: 'T-shirts',
     tier: 'Basic',
+    kind: 'top',
     bodyWidthCm: 53,
     bodyLengthCm: 73,
     shoulderDrop: 0.1,
-    sleeveLengthRatio: 1.02,
-    sleeveAngleDeg: 40,
+    sleeveLengthRatio: 1.04,
+    sleeveAngleDeg: 46,
+    armPose: 'down',
     neckline: 'crew',
     fit: 'draped',
   },
   {
-    id: 'tee-body',
+    id: 'tee-t12-body',
     name: 'T-SHIRT ON BODY',
     subtitle: "Men's Crew neck",
     category: 'T-shirts',
     tier: 'Basic',
+    kind: 'top',
     bodyWidthCm: 53,
     bodyLengthCm: 73,
     shoulderDrop: 0.09,
     sleeveLengthRatio: 0.98,
-    sleeveAngleDeg: 36,
+    sleeveAngleDeg: 38,
+    armPose: 'out',
     neckline: 'crew',
     fit: 'body',
+  },
+  {
+    id: 'tee-women-1',
+    name: 'T-SHIRT FLAT',
+    subtitle: "Women's Crew neck",
+    category: 'T-shirts',
+    tier: 'Basic',
+    kind: 'top',
+    bodyWidthCm: 46,
+    bodyLengthCm: 65,
+    shoulderDrop: 0.07,
+    sleeveLengthRatio: 0.78,
+    sleeveAngleDeg: 34,
+    armPose: 'out',
+    neckline: 'crew',
+    fit: 'women',
+  },
+  {
+    id: 'tee-women-body',
+    name: 'T-SHIRT ON BODY',
+    subtitle: "Women's Crew neck",
+    category: 'T-shirts',
+    tier: 'Basic',
+    kind: 'top',
+    bodyWidthCm: 46,
+    bodyLengthCm: 65,
+    shoulderDrop: 0.08,
+    sleeveLengthRatio: 0.78,
+    sleeveAngleDeg: 40,
+    armPose: 'out',
+    neckline: 'crew',
+    fit: 'women',
   },
   {
     id: 'tee-oversize-flat',
@@ -187,13 +254,47 @@ export const GARMENT_CATALOG: GarmentSpec[] = [
     subtitle: 'Oversize Crew neck',
     category: 'T-shirts',
     tier: 'Basic',
+    kind: 'top',
     bodyWidthCm: 61,
     bodyLengthCm: 77,
     shoulderDrop: 0.12,
-    sleeveLengthRatio: 1.25,
+    sleeveLengthRatio: 1.24,
     sleeveAngleDeg: 34,
+    armPose: 'out',
     neckline: 'crew',
     fit: 'oversize',
+  },
+  {
+    id: 'tee-oversize-1',
+    name: 'T-SHIRT DRAPED',
+    subtitle: 'Oversize Crew neck',
+    category: 'T-shirts',
+    tier: 'Basic',
+    kind: 'top',
+    bodyWidthCm: 61,
+    bodyLengthCm: 77,
+    shoulderDrop: 0.13,
+    sleeveLengthRatio: 1.24,
+    sleeveAngleDeg: 50,
+    armPose: 'down',
+    neckline: 'crew',
+    fit: 'draped',
+  },
+  {
+    id: 'tee-oversize-body',
+    name: 'T-SHIRT ON BODY',
+    subtitle: 'Oversize Crew neck',
+    category: 'T-shirts',
+    tier: 'Basic',
+    kind: 'top',
+    bodyWidthCm: 61,
+    bodyLengthCm: 77,
+    shoulderDrop: 0.12,
+    sleeveLengthRatio: 1.22,
+    sleeveAngleDeg: 42,
+    armPose: 'out',
+    neckline: 'crew',
+    fit: 'body',
   },
   {
     id: 'tee-vneck-flat',
@@ -201,120 +302,393 @@ export const GARMENT_CATALOG: GarmentSpec[] = [
     subtitle: "Men's V-neck",
     category: 'T-shirts',
     tier: 'Basic',
+    kind: 'top',
     bodyWidthCm: 52,
     bodyLengthCm: 72,
     shoulderDrop: 0.08,
     sleeveLengthRatio: 0.96,
     sleeveAngleDeg: 32,
+    armPose: 'out',
     neckline: 'vneck',
     fit: 'flat',
   },
   {
-    id: 'tee-women-flat',
-    name: 'T-SHIRT FLAT',
-    subtitle: "Women's Crew neck",
+    id: 'tee-vneck',
+    name: 'T-SHIRT DRAPED',
+    subtitle: "Men's V-neck",
     category: 'T-shirts',
     tier: 'Basic',
-    bodyWidthCm: 46,
-    bodyLengthCm: 65,
-    shoulderDrop: 0.07,
-    sleeveLengthRatio: 0.8,
-    sleeveAngleDeg: 34,
-    neckline: 'crew',
-    fit: 'women',
+    kind: 'top',
+    bodyWidthCm: 52,
+    bodyLengthCm: 72,
+    shoulderDrop: 0.1,
+    sleeveLengthRatio: 0.98,
+    sleeveAngleDeg: 48,
+    armPose: 'down',
+    neckline: 'vneck',
+    fit: 'draped',
+  },
+  {
+    id: 'tee-vneck-body',
+    name: 'T-SHIRT ON BODY',
+    subtitle: "Men's V-neck",
+    category: 'T-shirts',
+    tier: 'Basic',
+    kind: 'top',
+    bodyWidthCm: 52,
+    bodyLengthCm: 72,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 0.96,
+    sleeveAngleDeg: 38,
+    armPose: 'out',
+    neckline: 'vneck',
+    fit: 'body',
+  },
+  {
+    id: 'tee-hockey',
+    name: 'HOCKEY T-SHIRT ON BODY',
+    subtitle: "Men's Short sleeve, mesh sides",
+    category: 'T-shirts',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 56,
+    bodyLengthCm: 76,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 1.15,
+    sleeveAngleDeg: 36,
+    armPose: 'out',
+    neckline: 'vneck',
+    fit: 'body',
+    hasMeshPanels: true,
   },
   {
     id: 'polo-flat',
     name: 'POLO SHIRT FLAT',
-    subtitle: "Men's Piqué Collar",
+    subtitle: "Men's",
     category: 'Polo',
     tier: 'Pro',
+    kind: 'top',
     bodyWidthCm: 54,
     bodyLengthCm: 74,
     shoulderDrop: 0.08,
     sleeveLengthRatio: 1.0,
-    sleeveAngleDeg: 30,
+    sleeveAngleDeg: 31,
+    armPose: 'out',
     neckline: 'polo',
     fit: 'flat',
+    hasCollar: true,
+  },
+  {
+    id: 'polo',
+    name: 'POLO SHIRT DRAPED',
+    subtitle: "Men's",
+    category: 'Polo',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 54,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.1,
+    sleeveLengthRatio: 1.02,
+    sleeveAngleDeg: 46,
+    armPose: 'down',
+    neckline: 'polo',
+    fit: 'draped',
+    hasCollar: true,
+  },
+  {
+    id: 'polo-body',
+    name: 'POLO SHIRT ON BODY',
+    subtitle: "Men's",
+    category: 'Polo',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 54,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 1.0,
+    sleeveAngleDeg: 38,
+    armPose: 'out',
+    neckline: 'polo',
+    fit: 'body',
     hasCollar: true,
   },
   {
     id: 'shirt-short-sleeve',
     name: 'SHORT SLEEVE SHIRT',
-    subtitle: "Men's Button-up",
+    subtitle: "Men's Button-up, short sleeve",
     category: 'Shirts',
     tier: 'Pro',
+    kind: 'top',
     bodyWidthCm: 55,
     bodyLengthCm: 75,
     shoulderDrop: 0.08,
-    sleeveLengthRatio: 1.05,
-    sleeveAngleDeg: 30,
+    sleeveLengthRatio: 1.06,
+    sleeveAngleDeg: 35,
+    armPose: 'out',
     neckline: 'polo',
     fit: 'body',
     hasCollar: true,
+    fullButtonFront: true,
   },
   {
-    id: 'tee-longsleeve-flat',
-    name: 'LONG SLEEVE TEE',
-    subtitle: "Men's Relaxed fit",
+    id: 'tee-longsleeve-hanger',
+    name: 'LONG SLEEVE TEE FLAT',
+    subtitle: "Men's Long sleeve, relaxed fit",
     category: 'T-shirts',
     tier: 'Pro',
+    kind: 'top',
     bodyWidthCm: 55,
     bodyLengthCm: 74,
     shoulderDrop: 0.09,
     sleeveLengthRatio: 2.35,
-    sleeveAngleDeg: 38,
+    sleeveAngleDeg: 42,
+    armPose: 'out',
     neckline: 'crew',
     fit: 'flat',
+    hasRibbedHem: false,
+  },
+  {
+    id: 'tee-longsleeve',
+    name: 'LONG SLEEVE TEE ON BODY',
+    subtitle: "Men's Long sleeve, relaxed fit",
+    category: 'T-shirts',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 55,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 2.35,
+    sleeveAngleDeg: 36,
+    armPose: 'out',
+    neckline: 'crew',
+    fit: 'body',
+  },
+  {
+    id: 'tee-longsleeve-bent',
+    name: 'LONG SLEEVE TEE ARMS BENT',
+    subtitle: "Men's Long sleeve, relaxed fit",
+    category: 'T-shirts',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 55,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 2.32,
+    sleeveAngleDeg: 58,
+    armPose: 'bent',
+    neckline: 'crew',
+    fit: 'body',
+  },
+  {
+    id: 'tee-longsleeve-down',
+    name: 'LONG SLEEVE TEE ARMS DOWN',
+    subtitle: "Men's Long sleeve, relaxed fit",
+    category: 'T-shirts',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 55,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 2.35,
+    sleeveAngleDeg: 70,
+    armPose: 'down',
+    neckline: 'crew',
+    fit: 'body',
   },
   {
     id: 'hoodie-flat',
     name: 'HOODIE FLAT',
-    subtitle: "Men's Heavy Fleece",
+    subtitle: "Men's",
     category: 'Hoodies',
     tier: 'Pro',
+    kind: 'top',
     bodyWidthCm: 60,
     bodyLengthCm: 74,
     shoulderDrop: 0.1,
     sleeveLengthRatio: 2.3,
-    sleeveAngleDeg: 38,
+    sleeveAngleDeg: 42,
+    armPose: 'out',
     neckline: 'hoodie',
     fit: 'flat',
     hasHood: true,
     hasPocket: true,
+    hasRibbedHem: true,
   },
   {
-    id: 'jersey-sport',
-    name: 'SPORT JERSEY',
-    subtitle: "Men's Long sleeve mesh",
-    category: 'Sport',
+    id: 'hoodie',
+    name: 'HOODIE DRAPED',
+    subtitle: "Men's",
+    category: 'Hoodies',
     tier: 'Pro',
-    bodyWidthCm: 54,
-    bodyLengthCm: 75,
-    shoulderDrop: 0.09,
+    kind: 'top',
+    bodyWidthCm: 60,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.11,
+    sleeveLengthRatio: 2.3,
+    sleeveAngleDeg: 56,
+    armPose: 'down',
+    neckline: 'hoodie',
+    fit: 'draped',
+    hasHood: true,
+    hasPocket: true,
+    hasRibbedHem: true,
+  },
+  {
+    id: 'hoodie-body',
+    name: 'HOODIE ON BODY',
+    subtitle: "Men's",
+    category: 'Hoodies',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 60,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.1,
     sleeveLengthRatio: 2.28,
+    sleeveAngleDeg: 38,
+    armPose: 'out',
+    neckline: 'hoodie',
+    fit: 'body',
+    hasHood: true,
+    hasPocket: true,
+    hasRibbedHem: true,
+  },
+  {
+    id: 'hoodie-body-down',
+    name: 'HOODIE RELAXED',
+    subtitle: "Men's",
+    category: 'Hoodies',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 60,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.11,
+    sleeveLengthRatio: 2.3,
+    sleeveAngleDeg: 70,
+    armPose: 'down',
+    neckline: 'hoodie',
+    fit: 'body',
+    hasHood: true,
+    hasPocket: true,
+    hasRibbedHem: true,
+  },
+  {
+    id: 'hoodie-body-bent',
+    name: 'HOODIE HANDS IN POCKET',
+    subtitle: "Men's",
+    category: 'Hoodies',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 60,
+    bodyLengthCm: 74,
+    shoulderDrop: 0.1,
+    sleeveLengthRatio: 2.26,
+    sleeveAngleDeg: 62,
+    armPose: 'bent',
+    neckline: 'hoodie',
+    fit: 'body',
+    hasHood: true,
+    hasPocket: true,
+    hasRibbedHem: true,
+  },
+  {
+    id: 'tee-jersey-moto',
+    name: 'SPORT JERSEY ON BODY',
+    subtitle: "Men's Long sleeve, mesh panels",
+    category: 'Motocross',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 55,
+    bodyLengthCm: 76,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 2.34,
     sleeveAngleDeg: 34,
+    armPose: 'out',
     neckline: 'vneck',
     fit: 'body',
     hasMeshPanels: true,
   },
+  {
+    id: 'tee-jersey-moto-bent',
+    name: 'SPORT JERSEY ARMS BENT',
+    subtitle: "Men's Long sleeve, mesh panels",
+    category: 'Motocross',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 55,
+    bodyLengthCm: 76,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 2.34,
+    sleeveAngleDeg: 58,
+    armPose: 'bent',
+    neckline: 'vneck',
+    fit: 'body',
+    hasMeshPanels: true,
+  },
+  {
+    id: 'tee-jersey-moto-down',
+    name: 'SPORT JERSEY ARMS DOWN',
+    subtitle: "Men's Long sleeve, mesh panels",
+    category: 'Motocross',
+    tier: 'Pro',
+    kind: 'top',
+    bodyWidthCm: 55,
+    bodyLengthCm: 76,
+    shoulderDrop: 0.09,
+    sleeveLengthRatio: 2.34,
+    sleeveAngleDeg: 72,
+    armPose: 'down',
+    neckline: 'vneck',
+    fit: 'body',
+    hasMeshPanels: true,
+  },
+  {
+    id: 'moto-gloves',
+    name: 'MOTOCROSS GLOVES',
+    subtitle: 'Pair, fourchettes between fingers',
+    category: 'Motocross',
+    tier: 'Pro',
+    kind: 'gloves',
+    bodyWidthCm: 24,
+    bodyLengthCm: 28,
+    shoulderDrop: 0.05,
+    sleeveLengthRatio: 1,
+    sleeveAngleDeg: 20,
+    armPose: 'out',
+    neckline: 'crew',
+    fit: 'body',
+  },
+  {
+    id: 'moto-pants',
+    name: 'MOTOCROSS PANTS',
+    subtitle: 'Side strips, back yoke',
+    category: 'Motocross',
+    tier: 'Pro',
+    kind: 'pants',
+    bodyWidthCm: 48,
+    bodyLengthCm: 102,
+    shoulderDrop: 0.05,
+    sleeveLengthRatio: 1,
+    sleeveAngleDeg: 10,
+    armPose: 'down',
+    neckline: 'crew',
+    fit: 'body',
+  },
 ];
 
 export const FABRIC_SWATCHES = [
-  '#f0ece1', // Cream
-  '#ffffff', // White
-  '#171819', // Black
-  '#222c3f', // Navy
-  '#446b4b', // Sage Forest Green (default)
-  '#7c2429', // Burgundy
-  '#c6ae87', // Sand
-  '#9ab3c7', // Powder Blue
-  '#dfa2a7', // Blush Pink
-  '#767a7d', // Slate Gray
+  '#f0ece1',
+  '#ffffff',
+  '#171819',
+  '#222c3f',
+  '#446b4b',
+  '#7c2429',
+  '#c6ae87',
+  '#9ab3c7',
+  '#dfa2a7',
+  '#767a7d',
 ];
 
 export const BACKDROP_SWATCHES = [
-  // Row 1
   '#f2f2ed',
   '#ffffff',
   '#eae2cf',
@@ -322,7 +696,6 @@ export const BACKDROP_SWATCHES = [
   '#c4d0c1',
   '#d3dde6',
   '#e4d0cd',
-  // Row 2
   '#8c8e90',
   '#4b4e50',
   '#da6b1d',
@@ -330,8 +703,7 @@ export const BACKDROP_SWATCHES = [
   '#222426',
   '#ebe2ce',
   '#8c1c20',
-  // Row 3
-  '#5d7b63', // Sage backdrop (matches screenshots)
+  '#5d7b63',
   '#ffffff',
   '#cba042',
 ];
@@ -348,7 +720,7 @@ export const HANGER_SWATCHES = [
 export const LABEL_SWATCHES = ['#f5f5f3', '#ece2ce', '#171819'];
 
 export const FACTORY_STUDIO_STATE: StudioState = {
-  garmentId: 'tee-flat',
+  garmentId: 'tee-t12',
   layers: [
     {
       id: 'layer-inside-brand',

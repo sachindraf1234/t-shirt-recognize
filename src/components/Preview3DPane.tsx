@@ -377,8 +377,8 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
       mats.neckLabel.color.set(scene.labelColor);
 
       if (built) {
-        built.hangerGroup.visible = scene.showHanger;
-        built.neckLabelMesh.visible = scene.neckLabel;
+        built.hangerGroup.visible = scene.showHanger && spec.kind === 'top';
+        built.neckLabelMesh.visible = scene.neckLabel && spec.kind === 'top';
       }
 
       if (controls) {
@@ -543,7 +543,7 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
               </div>
 
               <div className="px-4 py-2 border-b border-white/10 flex items-center gap-1.5 overflow-x-auto">
-                {(['All', 'T-shirts', 'Polo', 'Shirts', 'Hoodies', 'Sport'] as const).map(
+                {(['All', 'T-shirts', 'Polo', 'Shirts', 'Hoodies', 'Motocross'] as const).map(
                   (cat) => (
                     <button
                       key={cat}
