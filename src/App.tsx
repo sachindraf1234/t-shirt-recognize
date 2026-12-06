@@ -19,6 +19,9 @@ import { TopBar } from './components/TopBar';
 import { SewingPatternPane } from './components/SewingPatternPane';
 import { Preview3DHandle, Preview3DPane } from './components/Preview3DPane';
 import { InspectorPane } from './components/InspectorPane';
+import { CaptionStylesSection } from './components/CaptionStylesSection';
+import { CAPTION_STYLES, CaptionStylePreset } from './types/captions';
+import { renderStyledCaptionDataUrl } from './utils/captionRenderer';
 import { renderPieceTexture } from './utils/patternUVRenderer';
 
 const STORAGE_KEY = 'blankbuilder_saved_defaults_v1';
@@ -70,6 +73,8 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [captionText, setCaptionText] = useState('MAKE EVERY WORD COUNT');
+  const [selectedCaptionStyleId, setSelectedCaptionStyleId] = useState(CAPTION_STYLES[0].id);
 
   const previewRef = useRef<Preview3DHandle>(null);
   const openFileRef = useRef<HTMLInputElement>(null);
@@ -211,6 +216,48 @@ export function App() {
     setSelectedLayerId(id);
   };
 
+  const handleApplyCaptionStyle = (
+    preset: CaptionStylePreset,
+    customText: string,
+    uppercase: boolean,
+    letterSpacing: number
+  ) => {
+    const dataUrl = renderStyledCaptionDataUrl({
+      text: customText,
+      preset,
+      uppercaseOverride: uppercase,
+      letterSpacing,
+    });
+    const captionLayerId = 'layer-styled-caption';
+    const nextLayer: DesignLayer = {
+      id: captionLayerId,
+      name: `Caption: ${preset.name}`,
+      type: 'image',
+      side: 'outside',
+      pieceId: 'front',
+      visible: true,
+      x: 0.5,
+      y: 0.36,
+      width: 0.56,
+      aspect: 560 / 1024,
+      rotation: 0,
+      opacity: 1,
+      imageUrl: dataUrl,
+    };
+    commitState((s) => {
+      const exists = s.layers.some((l) => l.id === captionLayerId);
+      return {
+        ...s,
+        layers: exists
+          ? s.layers.map((l) => (l.id === captionLayerId ? nextLayer : l))
+          : [...s.layers, nextLayer],
+      };
+    });
+    setSelectedCaptionStyleId(preset.id);
+    setSelectedLayerId(captionLayerId);
+    notify(`Applied "${preset.name}" caption style to front chest`);
+  };
+
   const handleSaveAsDefault = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(studio));
@@ -333,7 +380,7 @@ export function App() {
 
       {/* Main 3-Pane Workspace */}
       <main className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Left: 2D Sewing Pattern */}
+        {/* Left: 2D Sewing Pattern OR Caption Styles Browser */}
         {(viewMode === 'split' || viewMode === 'pattern') && (
           <div className={viewMode === 'pattern' ? 'flex-1 min-w-0' : 'w-[36%] min-w-[290px]'}>
             <SewingPatternPane
@@ -358,8 +405,20 @@ export function App() {
           </div>
         )}
 
+        {viewMode === 'captions' && (
+          <div className="w-[46%] min-w-[360px] border-r border-white/10">
+            <CaptionStylesSection
+              captionText={captionText}
+              onChangeCaptionText={setCaptionText}
+              selectedStyleId={selectedCaptionStyleId}
+              onSelectStyle={(p) => setSelectedCaptionStyleId(p.id)}
+              onApplyToGarment={handleApplyCaptionStyle}
+            />
+          </div>
+        )}
+
         {/* Center: 3D Preview */}
-        {(viewMode === 'split' || viewMode === '3d') && (
+        {(viewMode === 'split' || viewMode === '3d' || viewMode === 'captions') && (
           <div className={viewMode === '3d' ? 'flex-1 min-w-0' : 'flex-1 min-w-[300px]'}>
             <Preview3DPane
               ref={previewRef}
@@ -379,7 +438,7 @@ export function App() {
           </div>
         )}
 
-        {/* Right: Design & Scene Inspector */}
+        {/* Right: Design, Scene & Captions Inspector */}
         <InspectorPane
           tab={inspectorTab}
           onChangeTab={setInspectorTab}
@@ -398,6 +457,11 @@ export function App() {
           onResetSavedDefaults={handleResetSavedDefaults}
           onSaveAsDefault={handleSaveAsDefault}
           onRestoreFactory={handleRestoreFactory}
+          captionText={captionText}
+          onChangeCaptionText={setCaptionText}
+          selectedCaptionStyleId={selectedCaptionStyleId}
+          onSelectCaptionStyle={(p) => setSelectedCaptionStyleId(p.id)}
+          onApplyCaptionStyle={handleApplyCaptionStyle}
         />
       </main>
 

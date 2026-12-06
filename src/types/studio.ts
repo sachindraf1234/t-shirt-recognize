@@ -1,9 +1,9 @@
-export type ViewMode = 'pattern' | 'split' | '3d';
+export type ViewMode = 'pattern' | 'split' | '3d' | 'captions';
 export type PatternSide = 'outside' | 'inside';
 export type CameraPreset = 'front' | 'back' | 'side';
 export type UnitType = 'mm' | 'cm' | 'in';
 export type ToolType = 'select' | 'hand' | 'image' | 'text' | 'shape';
-export type InspectorTab = 'design' | 'scene';
+export type InspectorTab = 'design' | 'scene' | 'captions';
 
 export type GarmentCategory =
   | 'All'

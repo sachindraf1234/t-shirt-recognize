@@ -28,6 +28,8 @@ import {
   WashType,
 } from '../types/studio';
 import { canvasToDataUrl, getBrandMarkCanvas, getBuildItCanvas } from '../utils/artworkGenerator';
+import { CaptionStylePreset } from '../types/captions';
+import { CaptionStylesSection } from './CaptionStylesSection';
 
 interface InspectorPaneProps {
   tab: InspectorTab;
@@ -47,6 +49,16 @@ interface InspectorPaneProps {
   onResetSavedDefaults: () => void;
   onSaveAsDefault: () => void;
   onRestoreFactory: () => void;
+  captionText: string;
+  onChangeCaptionText: (t: string) => void;
+  selectedCaptionStyleId: string;
+  onSelectCaptionStyle: (preset: CaptionStylePreset) => void;
+  onApplyCaptionStyle: (
+    preset: CaptionStylePreset,
+    customText: string,
+    uppercase: boolean,
+    letterSpacing: number
+  ) => void;
 }
 
 const SageToggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void }> = ({
@@ -199,6 +211,11 @@ export const InspectorPane: React.FC<InspectorPaneProps> = ({
   onResetSavedDefaults,
   onSaveAsDefault,
   onRestoreFactory,
+  captionText,
+  onChangeCaptionText,
+  selectedCaptionStyleId,
+  onSelectCaptionStyle,
+  onApplyCaptionStyle,
 }) => {
   const [keyLightOpen, setKeyLightOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -243,12 +260,13 @@ export const InspectorPane: React.FC<InspectorPaneProps> = ({
 
   return (
     <aside className="w-[310px] xl:w-[330px] shrink-0 h-full flex flex-col bg-[#1e2123] select-none overflow-hidden">
-      {/* Design / Scene Tab Bar */}
-      <div className="h-10 shrink-0 grid grid-cols-2 border-b border-white/10 bg-[#1e2123]">
+      {/* Design / Scene / Captions Tab Bar */}
+      <div className="h-10 shrink-0 grid grid-cols-3 border-b border-white/10 bg-[#1e2123]">
         {(
           [
             ['design', 'Design'],
             ['scene', 'Scene'],
+            ['captions', 'Captions'],
           ] as const
         ).map(([id, label]) => {
           const active = tab === id;
@@ -269,7 +287,19 @@ export const InspectorPane: React.FC<InspectorPaneProps> = ({
         })}
       </div>
 
-      {/* Scrollable Inspector Body */}
+      {tab === 'captions' ? (
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <CaptionStylesSection
+            compact
+            captionText={captionText}
+            onChangeCaptionText={onChangeCaptionText}
+            selectedStyleId={selectedCaptionStyleId}
+            onSelectStyle={onSelectCaptionStyle}
+            onApplyToGarment={onApplyCaptionStyle}
+          />
+        </div>
+      ) : (
+      /* Scrollable Inspector Body */
       <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-4">
         {tab === 'design' ? (
           <>
@@ -849,6 +879,7 @@ export const InspectorPane: React.FC<InspectorPaneProps> = ({
           </>
         )}
       </div>
+      )}
     </aside>
   );
 };

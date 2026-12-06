@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Ruler,
   Shirt,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -37,6 +38,12 @@ import {
   exportGarmentToGLB,
   GarmentMaterials,
 } from '../utils/garmentGeometry';
+import {
+  getBuiltinGlbUrl,
+  LoadedGLBGarment,
+  loadSculptedGlbGarment,
+  rebuildGlbDecals,
+} from '../utils/glbGarmentLoader';
 import { renderPieceTexture } from '../utils/patternUVRenderer';
 
 export interface Preview3DHandle {
@@ -74,6 +81,11 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
     const [modelCategory, setModelCategory] = useState<GarmentCategory>('All');
     const [showGuides, setShowGuides] = useState(false);
     const [asyncTick, setAsyncTick] = useState(0);
+    const [meshEngine, setMeshEngine] = useState<'pattern' | 'glb'>('pattern');
+    const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
+    const [customGlbName, setCustomGlbName] = useState<string | null>(null);
+    const [glbLoading, setGlbLoading] = useState(false);
+    const glbFileRef = useRef<HTMLInputElement>(null);
 
     // Three.js mutable refs
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -84,6 +96,7 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
     const fillLightRef = useRef<THREE.DirectionalLight | null>(null);
     const hemiLightRef = useRef<THREE.HemisphereLight | null>(null);
     const builtRef = useRef<BuiltGarment | null>(null);
+    const glbRef = useRef<LoadedGLBGarment | null>(null);
     const materialsRef = useRef<GarmentMaterials | null>(null);
     const targetCamPosRef = useRef<THREE.Vector3 | null>(null);
 
@@ -130,6 +143,9 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
         return rendererRef.current.domElement.toDataURL('image/png');
       },
       exportGLB: async () => {
+        if (meshEngine === 'glb' && glbRef.current) {
+          return exportGarmentToGLB(glbRef.current.root);
+        }
         if (!builtRef.current) throw new Error('3D garment not ready');
         return exportGarmentToGLB(builtRef.current.root);
       },
@@ -273,7 +289,9 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
       };
     }, [pieceTextures]);
 
-    // Rebuild garment mesh when garmentId, wrinkles, or labelShape changes
+    const activeGlbUrl = customGlbUrl || getBuiltinGlbUrl(spec);
+
+    // Rebuild parametric garment mesh when garmentId, wrinkles, or labelShape changes
     useEffect(() => {
       const threeScene = sceneRef.current;
       const mats = materialsRef.current;
@@ -287,9 +305,74 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
       const built = buildParametricGarment(spec, mats, wrinkleAmp, scene.labelShape);
       built.hangerGroup.visible = scene.showHanger;
       built.neckLabelMesh.visible = scene.neckLabel;
+      built.root.visible = meshEngine !== 'glb' || !activeGlbUrl;
       threeScene.add(built.root);
       builtRef.current = built;
-    }, [spec, fabric.fabricWrinkles, fabric.wrinkles, scene.labelShape]);
+    }, [spec, fabric.fabricWrinkles, fabric.wrinkles, scene.labelShape, meshEngine, activeGlbUrl]);
+
+    // Load real GitHub MIT .glb or user-imported .glb when meshEngine === 'glb'
+    useEffect(() => {
+      const threeScene = sceneRef.current;
+      if (!threeScene) return;
+
+      if (glbRef.current) {
+        threeScene.remove(glbRef.current.root);
+        glbRef.current = null;
+      }
+
+      if (meshEngine !== 'glb' || !activeGlbUrl) {
+        if (builtRef.current) builtRef.current.root.visible = true;
+        setGlbLoading(false);
+        return;
+      }
+
+      let cancelled = false;
+      setGlbLoading(true);
+      const bumpCanvas = createFabricBumpCanvas(fabric.material, fabric.knitSize);
+      const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+      bumpTex.wrapS = THREE.RepeatWrapping;
+      bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.repeat.set(16, 20);
+
+      loadSculptedGlbGarment(activeGlbUrl, fabric, bumpTex)
+        .then((loaded) => {
+          if (cancelled) return;
+          if (builtRef.current) builtRef.current.root.visible = false;
+          threeScene.add(loaded.root);
+          glbRef.current = loaded;
+          rebuildGlbDecals(loaded, layers, () => setAsyncTick((t) => t + 1));
+          setGlbLoading(false);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            if (builtRef.current) builtRef.current.root.visible = true;
+            setGlbLoading(false);
+          }
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [meshEngine, activeGlbUrl]);
+
+    // Sync fabric color/roughness & artwork decals onto active GLB mesh
+    useEffect(() => {
+      const loaded = glbRef.current;
+      if (!loaded || meshEngine !== 'glb') return;
+      const rough =
+        fabric.material === 'Sport Knit'
+          ? 0.62
+          : fabric.material === 'Fleece / Terry'
+            ? 0.96
+            : 0.88;
+      loaded.fabricMaterials.forEach((m) => {
+        m.color.set(fabric.color);
+        m.roughness = rough;
+        m.bumpScale = fabric.texture * 0.012;
+        m.needsUpdate = true;
+      });
+      rebuildGlbDecals(loaded, layers, () => setAsyncTick((t) => t + 1));
+    }, [meshEngine, layers, fabric, asyncTick]);
 
     // Update texture canvases when layers or fabric color/wash/AO/brightness/contrast change
     useEffect(() => {
@@ -416,10 +499,38 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
     return (
       <section className="relative flex flex-col h-full min-w-0 bg-[#1a1d1e] border-r border-white/10 select-none overflow-hidden">
         {/* Pane Header */}
-        <div className="h-10 shrink-0 px-3 flex items-center justify-between bg-[#1e2123] border-b border-white/10 z-20">
-          <span className="text-[13px] font-semibold text-[#689777]">3D Preview</span>
+        <div className="h-10 shrink-0 px-3 flex items-center justify-between bg-[#1e2123] border-b border-white/10 z-20 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[13px] font-semibold text-[#689777] whitespace-nowrap">
+              3D Preview
+            </span>
+            {(activeGlbUrl || customGlbUrl) && (
+              <div className="flex items-center bg-[#141617] border border-white/10 rounded-lg p-0.5 text-[10px] font-medium">
+                <button
+                  onClick={() => setMeshEngine('pattern')}
+                  className={`px-2 py-0.5 rounded transition ${
+                    meshEngine === 'pattern'
+                      ? 'bg-[#2a2e30] text-white'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  Pattern 3D
+                </button>
+                <button
+                  onClick={() => setMeshEngine('glb')}
+                  className={`px-2 py-0.5 rounded transition ${
+                    meshEngine === 'glb'
+                      ? 'bg-[#567c62] text-white'
+                      : 'text-zinc-400 hover:text-zinc-100'
+                  }`}
+                >
+                  {customGlbName ? `GLB: ${customGlbName.slice(0, 10)}` : 'Sculpted GLB'}
+                </button>
+              </div>
+            )}
+          </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Gauge className="w-4 h-4 text-zinc-400" />
             <div className="flex items-center bg-[#141617] border border-white/10 rounded-lg p-0.5 text-xs font-medium">
               {(['front', 'back', 'side'] as const).map((preset) => {
@@ -500,6 +611,12 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
           {/* Three.js Canvas Mount */}
           <div ref={mountRef} className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing" />
 
+          {glbLoading && (
+            <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg bg-[#1e2123]/90 border border-white/10 text-[11px] text-zinc-200">
+              Loading sculpted GLB...
+            </div>
+          )}
+
           {/* Floating Top-Right Garment Selector Pill */}
           <div className="absolute top-3 right-3 z-20">
             <button
@@ -522,24 +639,49 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
           {/* Garment Models Drawer / Modal */}
           {modelsOpen && (
             <div className="absolute inset-3 z-30 rounded-2xl bg-[#1e2123]/96 border border-white/15 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden">
-              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-semibold text-white">
                     Models{' '}
                     <span className="text-xs font-normal text-zinc-400 ml-1">
-                      {GARMENT_CATALOG.length} procedural models
+                      {GARMENT_CATALOG.length} procedural + Sculpted GLB
                     </span>
                   </div>
                   <div className="text-[11px] text-zinc-400">
-                    Clean-room parametric 3D garments with live UV sewing patterns
+                    Parametric UV garments, MIT GitHub GLB meshes, or import your own .glb
                   </div>
                 </div>
-                <button
-                  onClick={() => setModelsOpen(false)}
-                  className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-zinc-300"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => glbFileRef.current?.click()}
+                    className="h-7 px-2.5 rounded-lg bg-[#26352b] hover:bg-[#2f4235] border border-[#689777]/40 text-[#86be98] text-[11px] font-medium flex items-center gap-1.5 transition"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Import .glb</span>
+                  </button>
+                  <input
+                    ref={glbFileRef}
+                    type="file"
+                    accept=".glb,.gltf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const url = URL.createObjectURL(f);
+                      setCustomGlbUrl(url);
+                      setCustomGlbName(f.name);
+                      setMeshEngine('glb');
+                      setModelsOpen(false);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    onClick={() => setModelsOpen(false)}
+                    className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-zinc-300"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="px-4 py-2 border-b border-white/10 flex items-center gap-1.5 overflow-x-auto">

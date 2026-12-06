@@ -102,6 +102,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               ['pattern', 'Sewing pattern'],
               ['split', 'Split'],
               ['3d', '3D'],
+              ['captions', 'Captions'],
             ] as const
           ).map(([id, label]) => {
             const active = viewMode === id;
