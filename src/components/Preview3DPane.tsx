@@ -24,6 +24,7 @@ import {
   FabricSettings,
   GARMENT_CATALOG,
   GarmentCategory,
+  GarmentGender,
   GarmentId,
   GarmentSpec,
   SceneSettings,
@@ -39,7 +40,9 @@ import {
   GarmentMaterials,
 } from '../utils/garmentGeometry';
 import {
+  checkPublicCatalogGlb,
   getBuiltinGlbUrl,
+  getExactCatalogGlbUrl,
   LoadedGLBGarment,
   loadSculptedGlbGarment,
   rebuildGlbDecals,
@@ -79,13 +82,17 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
     const mountRef = useRef<HTMLDivElement>(null);
     const [modelsOpen, setModelsOpen] = useState(false);
     const [modelCategory, setModelCategory] = useState<GarmentCategory>('All');
+    const [modelGender, setModelGender] = useState<'all' | GarmentGender>('all');
     const [showGuides, setShowGuides] = useState(false);
     const [asyncTick, setAsyncTick] = useState(0);
     const [meshEngine, setMeshEngine] = useState<'pattern' | 'glb'>('pattern');
     const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
     const [customGlbName, setCustomGlbName] = useState<string | null>(null);
+    const [uploadedGlbMap, setUploadedGlbMap] = useState<Record<string, string>>({});
+    const [publicCatalogGlbUrl, setPublicCatalogGlbUrl] = useState<string | null>(null);
     const [glbLoading, setGlbLoading] = useState(false);
     const glbFileRef = useRef<HTMLInputElement>(null);
+    const glbBatchRef = useRef<HTMLInputElement>(null);
 
     // Three.js mutable refs
     const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -289,7 +296,24 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
       };
     }, [pieceTextures]);
 
-    const activeGlbUrl = customGlbUrl || getBuiltinGlbUrl(spec);
+    const exactUploadedUrl = getExactCatalogGlbUrl(spec, uploadedGlbMap);
+    const activeGlbUrl =
+      customGlbUrl || exactUploadedUrl || publicCatalogGlbUrl || getBuiltinGlbUrl(spec);
+
+    // Check if /models/glb/... exists on disk for the selected catalog item
+    useEffect(() => {
+      let cancelled = false;
+      setPublicCatalogGlbUrl(null);
+      checkPublicCatalogGlb(spec).then((found) => {
+        if (!cancelled && found) {
+          setPublicCatalogGlbUrl(found);
+          setMeshEngine('glb');
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [spec]);
 
     // Rebuild parametric garment mesh when garmentId, wrinkles, or labelShape changes
     useEffect(() => {
@@ -492,9 +516,12 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
     }, [scene.backdropLight, scene.invertLight]);
 
     const filteredModels = useMemo(() => {
-      if (modelCategory === 'All') return GARMENT_CATALOG;
-      return GARMENT_CATALOG.filter((g) => g.category === modelCategory);
-    }, [modelCategory]);
+      return GARMENT_CATALOG.filter((g) => {
+        const catOk = modelCategory === 'All' || g.category === modelCategory;
+        const genderOk = modelGender === 'all' || g.gender === modelGender;
+        return catOk && genderOk;
+      });
+    }, [modelCategory, modelGender]);
 
     return (
       <section className="relative flex flex-col h-full min-w-0 bg-[#1a1d1e] border-r border-white/10 select-none overflow-hidden">
@@ -644,14 +671,49 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
                   <div className="text-sm font-semibold text-white">
                     Models{' '}
                     <span className="text-xs font-normal text-zinc-400 ml-1">
-                      {GARMENT_CATALOG.length} procedural + Sculpted GLB
+                      {GARMENT_CATALOG.length} models (28 Men · 28 Women)
                     </span>
                   </div>
                   <div className="text-[11px] text-zinc-400">
-                    Parametric UV garments, MIT GitHub GLB meshes, or import your own .glb
+                    {Object.keys(uploadedGlbMap).length > 0
+                      ? `${Object.keys(uploadedGlbMap).length} GLB files bound from local folder`
+                      : 'Load your 56 .glb files or preview live with parametric UV meshes'}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => glbBatchRef.current?.click()}
+                    className="h-7 px-2.5 rounded-lg bg-[#2b3b30] hover:bg-[#34493b] border border-[#689777]/60 text-[#9ce0b2] text-[11px] font-medium flex items-center gap-1.5 transition"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Load 56 GLBs</span>
+                  </button>
+                  <input
+                    ref={glbBatchRef}
+                    type="file"
+                    accept=".glb,.gltf"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length === 0) return;
+                      const next: Record<string, string> = { ...uploadedGlbMap };
+                      for (const f of files) {
+                        const url = URL.createObjectURL(f);
+                        next[f.name] = url;
+                        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath;
+                        if (rel) {
+                          const idx = rel.indexOf('glb/');
+                          if (idx >= 0) next[rel.slice(idx)] = url;
+                        }
+                      }
+                      setUploadedGlbMap(next);
+                      setCustomGlbUrl(null);
+                      setCustomGlbName(null);
+                      setMeshEngine('glb');
+                      e.target.value = '';
+                    }}
+                  />
                   <button
                     onClick={() => glbFileRef.current?.click()}
                     className="h-7 px-2.5 rounded-lg bg-[#26352b] hover:bg-[#2f4235] border border-[#689777]/40 text-[#86be98] text-[11px] font-medium flex items-center gap-1.5 transition"
@@ -684,32 +746,59 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
                 </div>
               </div>
 
-              <div className="px-4 py-2 border-b border-white/10 flex items-center gap-1.5 overflow-x-auto">
-                {(['All', 'T-shirts', 'Polo', 'Shirts', 'Hoodies', 'Motocross'] as const).map(
-                  (cat) => (
+              <div className="px-4 py-2 border-b border-white/10 flex items-center justify-between gap-2 overflow-x-auto">
+                <div className="flex items-center gap-1.5">
+                  {(['All', 'T-shirts', 'Polo', 'Shirts', 'Hoodies', 'Motocross'] as const).map(
+                    (cat) => (
+                      <button
+                        key={cat}
+                        onClick={() => setModelCategory(cat)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+                          modelCategory === cat
+                            ? 'bg-[#5c8669] text-white'
+                            : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    )
+                  )}
+                </div>
+                <div className="flex items-center bg-[#141617] border border-white/10 rounded-lg p-0.5 text-[11px] font-medium shrink-0">
+                  {(
+                    [
+                      ['all', 'All (56)'],
+                      ['men', 'Men (28)'],
+                      ['women', 'Women (28)'],
+                    ] as const
+                  ).map(([gid, label]) => (
                     <button
-                      key={cat}
-                      onClick={() => setModelCategory(cat)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-                        modelCategory === cat
+                      key={gid}
+                      onClick={() => setModelGender(gid)}
+                      className={`px-2 py-0.5 rounded transition ${
+                        modelGender === gid
                           ? 'bg-[#5c8669] text-white'
-                          : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                          : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
-                      {cat}
+                      {label}
                     </button>
-                  )
-                )}
+                  ))}
+                </div>
               </div>
 
               <div className="p-3 grid grid-cols-2 gap-2.5 overflow-y-auto">
                 {filteredModels.map((g) => {
                   const active = g.id === spec.id;
+                  const hasBoundGlb = Boolean(getExactCatalogGlbUrl(g, uploadedGlbMap));
                   return (
                     <button
                       key={g.id}
                       onClick={() => {
+                        setCustomGlbUrl(null);
+                        setCustomGlbName(null);
                         onSelectGarment(g.id);
+                        if (hasBoundGlb) setMeshEngine('glb');
                         setModelsOpen(false);
                       }}
                       className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
@@ -718,16 +807,26 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
                           : 'bg-[#25282a] border-white/8 hover:border-white/20'
                       }`}
                     >
-                      <div className="w-10 h-10 rounded-lg bg-[#1a1d1e] flex items-center justify-center shrink-0 text-[#72a884]">
-                        <Shirt className="w-5 h-5" />
+                      <div className="w-10 h-10 rounded-lg bg-[#1a1d1e] flex flex-col items-center justify-center shrink-0 text-[#72a884]">
+                        <Shirt className="w-4 h-4" />
+                        <span className="text-[8px] font-mono text-zinc-400 leading-none mt-0.5">
+                          #{String(g.indexNo).padStart(2, '0')}
+                        </span>
                       </div>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-semibold text-white truncate">
-                          {g.name}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-white truncate">
+                            {g.name}
+                          </span>
+                          {hasBoundGlb && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[8px] font-semibold shrink-0">
+                              GLB
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] text-zinc-400 truncate">{g.subtitle}</div>
-                        <div className="text-[9px] text-[#72a884] mt-0.5">
-                          {g.bodyWidthCm}×{g.bodyLengthCm}cm · {g.tier}
+                        <div className="text-[9px] text-[#72a884] mt-0.5 truncate">
+                          {g.fabricPreset} · {g.vertices.toLocaleString()}v · {g.tier}
                         </div>
                       </div>
                     </button>

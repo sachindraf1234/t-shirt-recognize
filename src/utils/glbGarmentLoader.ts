@@ -14,10 +14,32 @@ export interface LoadedGLBGarment {
 
 const loader = new GLTFLoader();
 
+export function getExactCatalogGlbUrl(
+  spec: GarmentSpec,
+  uploadedGlbMap: Record<string, string>
+): string | null {
+  const filename = spec.glbPath.split('/').pop() || spec.glbPath;
+  if (uploadedGlbMap[spec.glbPath]) return uploadedGlbMap[spec.glbPath];
+  if (uploadedGlbMap[filename]) return uploadedGlbMap[filename];
+  return null;
+}
+
 export function getBuiltinGlbUrl(spec: GarmentSpec): string | null {
   if (spec.category === 'Hoodies') return '/models/hoodie.glb';
   if (spec.category === 'T-shirts' || spec.category === 'Polo' || spec.category === 'Shirts') {
     return '/models/shirt_baked.glb';
+  }
+  return null;
+}
+
+export async function checkPublicCatalogGlb(spec: GarmentSpec): Promise<string | null> {
+  const url = `/models/${spec.glbPath}`;
+  try {
+    const res = await fetch(url, { method: 'HEAD' });
+    const ct = res.headers.get('content-type') || '';
+    if (res.ok && !ct.includes('text/html')) return url;
+  } catch {
+    // ignore
   }
   return null;
 }
