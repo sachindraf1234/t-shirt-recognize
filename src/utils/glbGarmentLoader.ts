@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { DesignLayer, FabricSettings, GarmentSpec, PieceId } from '../types/studio';
 import { getBrandMarkCanvas, getBuildItCanvas } from './artworkGenerator';
@@ -13,14 +14,19 @@ export interface LoadedGLBGarment {
 }
 
 const loader = new GLTFLoader();
+const objLoader = new OBJLoader();
 
 export function getExactCatalogGlbUrl(
   spec: GarmentSpec,
   uploadedGlbMap: Record<string, string>
 ): string | null {
   const filename = spec.glbPath.split('/').pop() || spec.glbPath;
+  const txtPath = spec.glbPath.replace(/^glb\//, 'txt/').replace(/\.glb$/, '.txt');
+  const txtFilename = filename.replace(/\.glb$/, '.txt');
   if (uploadedGlbMap[spec.glbPath]) return uploadedGlbMap[spec.glbPath];
   if (uploadedGlbMap[filename]) return uploadedGlbMap[filename];
+  if (uploadedGlbMap[txtPath]) return uploadedGlbMap[txtPath];
+  if (uploadedGlbMap[txtFilename]) return uploadedGlbMap[txtFilename];
   return null;
 }
 
@@ -49,8 +55,23 @@ export async function loadSculptedGlbGarment(
   fabric: FabricSettings,
   bumpMap: THREE.Texture | null
 ): Promise<LoadedGLBGarment> {
-  const gltf = await loader.loadAsync(url);
-  const raw = gltf.scene;
+  let raw: THREE.Group;
+  const res = await fetch(url);
+  const buf = await res.arrayBuffer();
+  const header = new TextDecoder().decode(new Uint8Array(buf.slice(0, 4)));
+  if (header === 'glTF') {
+    const gltf = await loader.parseAsync(buf, '');
+    raw = gltf.scene;
+  } else {
+    const text = new TextDecoder().decode(buf);
+    if (text.trimStart().startsWith('{')) {
+      const gltf = await loader.parseAsync(text, '');
+      raw = gltf.scene;
+    } else {
+      // Parse OBJ text (+ optional #MATERIALS header)
+      raw = objLoader.parse(text);
+    }
+  }
 
   // Compute bounding box and normalize to ~1.42 units tall centered at origin
   const rawBox = new THREE.Box3().setFromObject(raw);

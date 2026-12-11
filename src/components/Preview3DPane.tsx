@@ -691,7 +691,7 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
                   <input
                     ref={glbBatchRef}
                     type="file"
-                    accept=".glb,.gltf"
+                    accept=".glb,.gltf,.txt,.obj"
                     multiple
                     className="hidden"
                     onChange={(e) => {
@@ -703,8 +703,10 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
                         next[f.name] = url;
                         const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath;
                         if (rel) {
-                          const idx = rel.indexOf('glb/');
-                          if (idx >= 0) next[rel.slice(idx)] = url;
+                          const gIdx = rel.indexOf('glb/');
+                          const tIdx = rel.indexOf('txt/');
+                          if (gIdx >= 0) next[rel.slice(gIdx)] = url;
+                          if (tIdx >= 0) next[rel.slice(tIdx)] = url;
                         }
                       }
                       setUploadedGlbMap(next);
@@ -724,7 +726,7 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
                   <input
                     ref={glbFileRef}
                     type="file"
-                    accept=".glb,.gltf"
+                    accept=".glb,.gltf,.txt,.obj"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
