@@ -4,6 +4,7 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { DesignLayer, FabricSettings, GarmentSpec, PieceId } from '../types/studio';
 import { getBrandMarkCanvas, getBuildItCanvas } from './artworkGenerator';
+import { GarmentMaterials } from './garmentGeometry';
 
 export interface LoadedGLBGarment {
   root: THREE.Group;
@@ -11,6 +12,7 @@ export interface LoadedGLBGarment {
   fabricMaterials: THREE.MeshPhysicalMaterial[];
   decalGroup: THREE.Group;
   bounds: THREE.Box3;
+  hasPatternSlots: boolean;
 }
 
 const loader = new GLTFLoader();
@@ -53,7 +55,8 @@ export async function checkPublicCatalogGlb(spec: GarmentSpec): Promise<string |
 export async function loadSculptedGlbGarment(
   url: string,
   fabric: FabricSettings,
-  bumpMap: THREE.Texture | null
+  bumpMap: THREE.Texture | null,
+  pieceMaterials?: GarmentMaterials | null
 ): Promise<LoadedGLBGarment> {
   let raw: THREE.Group;
   const res = await fetch(url);
@@ -73,23 +76,49 @@ export async function loadSculptedGlbGarment(
     }
   }
 
-  // Compute bounding box and normalize to ~1.42 units tall centered at origin
-  const rawBox = new THREE.Box3().setFromObject(raw);
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-  rawBox.getSize(size);
-  rawBox.getCenter(center);
-
-  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-  const targetSize = 1.48;
-  const scale = targetSize / maxDim;
+  const slotNames = new Set([
+    'front',
+    'back',
+    'leftSleeve',
+    'rightSleeve',
+    'neckRib',
+    'insideBack',
+    'neckLabel',
+  ]);
+  let hasPatternSlots = false;
+  if (pieceMaterials) {
+    raw.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const m = (obj as THREE.Mesh).material as THREE.Material | undefined;
+        if (m && slotNames.has(m.name)) hasPatternSlots = true;
+      }
+    });
+  }
 
   const normalized = new THREE.Group();
   normalized.name = 'SculptedGLBModel';
-  raw.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
-  raw.scale.setScalar(scale);
-  normalized.add(raw);
-  normalized.updateMatrixWorld(true);
+
+  if (hasPatternSlots) {
+    // Already authored in studio world coordinates with exact pattern UV slots
+    normalized.add(raw);
+    normalized.updateMatrixWorld(true);
+  } else {
+    // Normalize external .glb/.obj to studio stage scale (~1.48 units)
+    const rawBox = new THREE.Box3().setFromObject(raw);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    rawBox.getSize(size);
+    rawBox.getCenter(center);
+
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const targetSize = 1.48;
+    const scale = targetSize / maxDim;
+
+    raw.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+    raw.scale.setScalar(scale);
+    normalized.add(raw);
+    normalized.updateMatrixWorld(true);
+  }
 
   const targetMeshes: THREE.Mesh[] = [];
   const fabricMaterials: THREE.MeshPhysicalMaterial[] = [];
@@ -102,6 +131,12 @@ export async function loadSculptedGlbGarment(
       targetMeshes.push(mesh);
 
       const oldMat = mesh.material as THREE.MeshStandardMaterial | undefined;
+      if (hasPatternSlots && pieceMaterials && oldMat && oldMat.name in pieceMaterials) {
+        const slotKey = oldMat.name as keyof GarmentMaterials;
+        mesh.material = pieceMaterials[slotKey];
+        return;
+      }
+
       const mat = new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(fabric.color),
         roughness:
@@ -140,6 +175,7 @@ export async function loadSculptedGlbGarment(
     fabricMaterials,
     decalGroup,
     bounds,
+    hasPatternSlots,
   };
 }
 
@@ -209,6 +245,7 @@ export function rebuildGlbDecals(
   layers: DesignLayer[],
   onAsyncImageLoad?: () => void
 ) {
+  if (loaded.hasPatternSlots) return;
   // Dispose previous decals
   while (loaded.decalGroup.children.length > 0) {
     const child = loaded.decalGroup.children[0] as THREE.Mesh;

@@ -28,26 +28,33 @@ function clothWrinkleZ(
   wrinkleAmp: number,
   fit: GarmentSpec['fit']
 ): number {
-  const belly =
-    fit === 'body'
-      ? Math.cos(nx * Math.PI * 0.48) * (0.072 + 0.032 * Math.sin(ny * Math.PI))
-      : fit === 'draped'
-        ? 0.052 * Math.cos(nx * Math.PI * 0.45)
-        : 0.03 * Math.cos(nx * Math.PI * 0.45);
+  const ax = Math.min(0.999, Math.abs(nx));
+  const roundProfile = Math.pow(Math.max(0, 1 - Math.pow(ax, 2.2)), 0.58);
 
-  const verticalEnv = Math.sin(Math.min(1, Math.max(0.04, ny)) * Math.PI * 0.94);
-  const edgeFade = 1 - Math.pow(Math.abs(nx), 2.8);
+  const depthBase =
+    fit === 'body'
+      ? 0.145 + 0.042 * Math.sin(ny * Math.PI)
+      : fit === 'oversize'
+        ? 0.13 + 0.032 * Math.sin(ny * Math.PI)
+        : fit === 'women'
+          ? 0.125 + 0.035 * Math.sin(ny * Math.PI)
+          : fit === 'draped'
+            ? 0.095
+            : 0.055;
+
+  const verticalEnv = 0.35 + 0.65 * Math.sin(Math.min(1, Math.max(0.02, ny)) * Math.PI * 0.94);
+  const edgeFade = 1 - Math.pow(ax, 2.6);
 
   const pleat1 = Math.sin(nx * 11.5 + ny * 2.2) * Math.sin(ny * Math.PI);
   const pleat2 = Math.sin(nx * 23.0 - ny * 4.5 + sideSign * 1.1) * 0.45;
   const armFold =
     Math.exp(-Math.pow((ny - 0.68) * 5.0, 2)) *
-    Math.pow(Math.abs(nx), 1.6) *
-    Math.sin(Math.abs(nx) * 14.0 + ny * 8.0) *
+    Math.pow(ax, 1.6) *
+    Math.sin(ax * 14.0 + ny * 8.0) *
     0.85;
 
   const folds = (pleat1 * 0.55 + pleat2 * 0.35 + armFold * 0.6) * wrinkleAmp * edgeFade;
-  return sideSign * (0.01 + belly * verticalEnv) + sideSign * folds * 0.018;
+  return sideSign * (depthBase * roundProfile * verticalEnv) + sideSign * folds * 0.018;
 }
 
 function neckProfileY(
@@ -204,10 +211,11 @@ function buildSleeveMesh(
       -0.02
     );
     mid = elbow;
+    const inPocket = Boolean(spec.hasPocket);
     end = new THREE.Vector3(
-      elbow.x - dir * foreLen * 0.42,
-      elbow.y - foreLen * 0.48,
-      0.24
+      elbow.x - dir * foreLen * (inPocket ? 0.68 : 0.42),
+      elbow.y - foreLen * (inPocket ? 0.65 : 0.48),
+      inPocket ? 0.16 : 0.24
     );
   } else {
     const droop = spec.armPose === 'down' ? 0.08 : 0.04;
@@ -434,31 +442,42 @@ function buildTopExtras(
   const scaleH = spec.bodyLengthCm / 73;
   const scaleW = spec.bodyWidthCm / 53;
   const topY = 0.72 * scaleH;
+  const frontZ =
+    spec.fit === 'body'
+      ? 0.155
+      : spec.fit === 'oversize'
+        ? 0.138
+        : spec.fit === 'women'
+          ? 0.132
+          : spec.fit === 'draped'
+            ? 0.098
+            : 0.058;
 
   if (spec.hasCollar) {
     // Polo / Shirt collar stand + folded collar wings + placket + buttons
     const collarGeo = new THREE.CylinderGeometry(
       0.165,
-      0.195,
-      0.085,
-      32,
+      0.198,
+      0.09,
+      36,
       1,
       true,
       -Math.PI * 0.84,
       Math.PI * 1.68
     );
-    collarGeo.scale(1, 1, 0.32);
+    collarGeo.scale(1, 1, frontZ * 4.2);
     const collar = new THREE.Mesh(collarGeo, mats.neckRib);
     collar.position.set(0, topY - 0.015, 0.012);
     extras.add(collar);
 
     const placketH = spec.fullButtonFront ? 1.24 * scaleH : 0.28;
     const placketY = spec.fullButtonFront ? -0.02 : topY - 0.22;
+    const placketZ = frontZ * 0.96;
     const placket = new THREE.Mesh(
-      new THREE.BoxGeometry(0.042, placketH, 0.014),
+      new THREE.BoxGeometry(0.042, placketH, 0.016),
       mats.front
     );
-    placket.position.set(0, placketY, 0.072);
+    placket.position.set(0, placketY, placketZ);
     extras.add(placket);
 
     const btnCount = spec.fullButtonFront ? 6 : 2;
@@ -469,47 +488,56 @@ function buildTopExtras(
         ? topY - 0.14 - i * 0.2
         : topY - 0.15 - i * 0.09;
       const btn = new THREE.Mesh(btnGeo, mats.neckLabel);
-      btn.position.set(0, by, 0.081);
+      btn.position.set(0, by, placketZ + 0.011);
       extras.add(btn);
     }
   }
 
   if (spec.hasHood) {
     // Sculpted 3D draped hood + drawstrings
-    const hoodGeo = new THREE.SphereGeometry(0.24, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.68);
-    hoodGeo.scale(0.95, 1.2, 0.56);
+    const hoodGeo = new THREE.SphereGeometry(0.245, 32, 22, 0, Math.PI * 2, 0, Math.PI * 0.7);
+    hoodGeo.scale(0.95, 1.22, Math.max(0.65, frontZ * 5.2));
     const hood = new THREE.Mesh(hoodGeo, mats.back);
-    hood.position.set(0, topY + 0.02, -0.065);
+    hood.position.set(0, topY + 0.02, -frontZ * 0.45);
     extras.add(hood);
 
-    const drawGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.22, 8);
+    const drawGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.23, 8);
     for (const dx of [-0.045, 0.045]) {
       const cord = new THREE.Mesh(drawGeo, mats.neckLabel);
-      cord.position.set(dx, topY - 0.22, 0.075);
+      cord.position.set(dx, topY - 0.22, frontZ * 0.88);
       extras.add(cord);
     }
   }
 
   if (spec.hasPocket) {
-    // Kangaroo front pocket
-    const pktGeo = new THREE.BoxGeometry(0.46 * scaleW, 0.25, 0.024);
+    // Curved kangaroo front pocket hugging torso contour
+    const pktGeo = new THREE.CylinderGeometry(
+      0.42 * scaleW,
+      0.44 * scaleW,
+      0.24,
+      24,
+      1,
+      false,
+      -0.55,
+      1.1
+    );
+    pktGeo.scale(1, 1, frontZ * 2.35);
     const pkt = new THREE.Mesh(pktGeo, mats.front);
-    pkt.position.set(0, -0.34 * scaleH, 0.056);
+    pkt.position.set(0, -0.34 * scaleH, 0.012);
     extras.add(pkt);
   }
 
   if (spec.hasRibbedHem) {
-    const hemBand = new THREE.Mesh(
-      new THREE.BoxGeometry(0.94 * scaleW, 0.085, 0.05),
-      mats.neckRib
-    );
-    hemBand.position.set(0, -0.69 * scaleH, 0);
+    const hemBandGeo = new THREE.CylinderGeometry(0.46 * scaleW, 0.44 * scaleW, 0.09, 36);
+    hemBandGeo.scale(1, 1, frontZ * 1.45);
+    const hemBand = new THREE.Mesh(hemBandGeo, mats.neckRib);
+    hemBand.position.set(0, -0.685 * scaleH, 0);
     extras.add(hemBand);
   }
 
   if (spec.hasMeshPanels) {
     // Contrast athletic side mesh panels
-    const panelGeo = new THREE.BoxGeometry(0.05, 0.92 * scaleH, 0.075);
+    const panelGeo = new THREE.BoxGeometry(0.05, 0.92 * scaleH, frontZ * 0.85);
     for (const sx of [-0.46 * scaleW, 0.46 * scaleW]) {
       const p = new THREE.Mesh(panelGeo, mats.neckRib);
       p.position.set(sx, -0.22 * scaleH, 0);

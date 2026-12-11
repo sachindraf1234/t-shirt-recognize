@@ -85,7 +85,7 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
     const [modelGender, setModelGender] = useState<'all' | GarmentGender>('all');
     const [showGuides, setShowGuides] = useState(false);
     const [asyncTick, setAsyncTick] = useState(0);
-    const [meshEngine, setMeshEngine] = useState<'pattern' | 'glb'>('pattern');
+    const [meshEngine, setMeshEngine] = useState<'pattern' | 'glb'>('glb');
     const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
     const [customGlbName, setCustomGlbName] = useState<string | null>(null);
     const [uploadedGlbMap, setUploadedGlbMap] = useState<Record<string, string>>({});
@@ -327,16 +327,19 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
 
       const wrinkleAmp = fabric.fabricWrinkles ? fabric.wrinkles : 0;
       const built = buildParametricGarment(spec, mats, wrinkleAmp, scene.labelShape);
-      built.hangerGroup.visible = scene.showHanger;
-      built.neckLabelMesh.visible = scene.neckLabel;
-      built.root.visible = meshEngine !== 'glb' || !activeGlbUrl;
+      built.hangerGroup.visible = scene.showHanger && spec.kind === 'top';
+      built.neckLabelMesh.visible = scene.neckLabel && spec.kind === 'top';
+      const glbShowing = meshEngine === 'glb' && Boolean(activeGlbUrl);
+      built.garmentGroup.visible = !glbShowing;
+      built.root.visible = !glbShowing || Boolean(glbRef.current?.hasPatternSlots);
       threeScene.add(built.root);
       builtRef.current = built;
     }, [spec, fabric.fabricWrinkles, fabric.wrinkles, scene.labelShape, meshEngine, activeGlbUrl]);
 
-    // Load real GitHub MIT .glb or user-imported .glb when meshEngine === 'glb'
+    // Load .glb/.obj model when meshEngine === 'glb'
     useEffect(() => {
       const threeScene = sceneRef.current;
+      const mats = materialsRef.current;
       if (!threeScene) return;
 
       if (glbRef.current) {
@@ -345,7 +348,10 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
       }
 
       if (meshEngine !== 'glb' || !activeGlbUrl) {
-        if (builtRef.current) builtRef.current.root.visible = true;
+        if (builtRef.current) {
+          builtRef.current.root.visible = true;
+          builtRef.current.garmentGroup.visible = true;
+        }
         setGlbLoading(false);
         return;
       }
@@ -358,10 +364,13 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
       bumpTex.wrapT = THREE.RepeatWrapping;
       bumpTex.repeat.set(16, 20);
 
-      loadSculptedGlbGarment(activeGlbUrl, fabric, bumpTex)
+      loadSculptedGlbGarment(activeGlbUrl, fabric, bumpTex, mats)
         .then((loaded) => {
           if (cancelled) return;
-          if (builtRef.current) builtRef.current.root.visible = false;
+          if (builtRef.current) {
+            builtRef.current.garmentGroup.visible = false;
+            builtRef.current.root.visible = loaded.hasPatternSlots;
+          }
           threeScene.add(loaded.root);
           glbRef.current = loaded;
           rebuildGlbDecals(loaded, layers, () => setAsyncTick((t) => t + 1));
@@ -369,7 +378,10 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
         })
         .catch(() => {
           if (!cancelled) {
-            if (builtRef.current) builtRef.current.root.visible = true;
+            if (builtRef.current) {
+              builtRef.current.root.visible = true;
+              builtRef.current.garmentGroup.visible = true;
+            }
             setGlbLoading(false);
           }
         });
@@ -676,8 +688,8 @@ export const Preview3DPane = forwardRef<Preview3DHandle, Preview3DPaneProps>(
                   </div>
                   <div className="text-[11px] text-zinc-400">
                     {Object.keys(uploadedGlbMap).length > 0
-                      ? `${Object.keys(uploadedGlbMap).length} GLB files bound from local folder`
-                      : 'Load your 56 .glb files or preview live with parametric UV meshes'}
+                      ? `${Object.keys(uploadedGlbMap).length} custom GLB/OBJ files bound`
+                      : '56 binary .glb garment models ready in public/models/glb/'}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
